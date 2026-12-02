@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistiche Presenze — Valdipari Pallacanestro</title>
+<style>
+:root{--bg:#e8f5e9;--card:#fff;--card2:#c8e6c9;--accent:#009688;--green:#2ecc71;--text:#1b1b1b;--text2:#555;--border:#a5d6a7;--warn:#ff9800;--bad:#e57373}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:var(--bg);color:var(--text);padding:20px;min-height:100vh}
+h1{text-align:center;font-size:1.9rem}
+.sub{text-align:center;color:var(--text2);margin:4px 0 16px;font-size:.95rem}
+.bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+button{padding:10px 18px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:.9rem;font-weight:700;cursor:pointer;box-shadow:0 3px 8px rgba(0,150,136,.3)}
+button:hover{background:#00796b}
+button.sec{background:#fff;color:var(--accent);border:2px solid var(--accent);box-shadow:none}
+button.danger{background:#fff;color:#c62828;border:2px solid #c62828;box-shadow:none}
+button.sm{padding:4px 10px;font-size:.8rem;box-shadow:none}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.card h2{font-size:1.05rem;color:var(--accent);margin-bottom:10px}
+.filters{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+.filters label{display:block;font-size:.8rem;color:var(--text2);font-weight:600;margin-bottom:4px}
+select,input{padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.9rem}
+.kpis{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-bottom:16px}
+.kpi{background:var(--card);border:2px solid var(--green);border-radius:12px;padding:12px 22px;text-align:center;min-width:130px}
+.kpi .n{font-size:2rem;font-weight:700;color:var(--green)}
+.kpi .l{font-size:.85rem;font-weight:700}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+.tabs button{background:#fff;color:var(--accent);border:2px solid var(--accent);box-shadow:none}
+.tabs button.on{background:var(--accent);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{background:var(--card2);color:var(--text2);font-size:.75rem;text-transform:uppercase;padding:8px 10px;text-align:left;white-space:nowrap}
+th.s{cursor:pointer}
+td{padding:6px 10px;border-bottom:1px solid var(--border);font-size:.88rem;white-space:nowrap}
+tr:hover td{background:var(--card2)}
+.pb{display:inline-block;width:90px;height:9px;background:#eee;border-radius:5px;vertical-align:middle;margin-right:6px;overflow:hidden}
+.pb i{display:block;height:100%}
+.hm td,.hm th{padding:0;text-align:center}
+.hm th.d{writing-mode:vertical-rl;transform:rotate(180deg);padding:6px 2px;font-size:.7rem}
+.hm td.nm,.mt td.nm{padding:3px 10px;text-align:left;position:sticky;left:0;background:var(--card);z-index:1}
+.hm td.c{width:22px;min-width:22px;height:22px;border:1px solid #fff}
+.hm .p{background:var(--green)}.hm .a{background:#eee}
+.mt th,.mt td{text-align:center}
+.mt th:first-child{text-align:left}
+.mt td.m{font-weight:700}
+.mt th small{display:block;font-weight:400;text-transform:none}
+.empty{color:var(--text2);text-align:center;padding:18px}
+.mrg{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.mrg-list{font-size:.88rem;color:var(--text2);line-height:1.9}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1b1b1b;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:9}
+body.drag::after{content:"Rilascia qui i file JSON";position:fixed;inset:0;background:rgba(0,150,136,.85);color:#fff;font-size:2rem;display:flex;align-items:center;justify-content:center;z-index:8}
+</style>
+</head>
+<body>
+<h1>📊 Statistiche Presenze</h1>
+<div class="sub">Valdipari Pallacanestro — carica i file di presenze, nessun dato è incorporato</div>
+
+<div class="bar">
+  <button id="bPres">📂 Carica presenze (JSON, anche più file)</button>
+  <button id="bCsv" class="sec">⬇ Esporta classifica CSV</button>
+  <button id="bPdf" class="sec">📄 Esporta PDF</button>
+  <button id="bReset" class="danger">🗑 Azzera tutto</button>
+</div>
+<input type="file" id="fPres" accept=".json,application/json" multiple hidden>
+
+<div id="kpis" class="kpis"></div>
+
+<div class="card"><div class="filters">
+  <div><label>Coach</label><select id="fCoach"></select></div>
+  <div><label>Dal</label><input type="date" id="fDal"></div>
+  <div><label>Al</label><input type="date" id="fAl"></div>
+  <div><label>Cerca atleta</label><input type="text" id="fCerca" placeholder="Nome…"></div>
+  <button class="sec" id="bClear">Pulisci filtri</button>
+</div></div>
+
+<div class="card"><h2>Classifica atleti</h2><div class="scroll" id="rank"></div></div>
+
+<div class="tabs">
+  <button id="tMesi" class="on">📅 Per mesi</button>
+  <button id="tAll">🏀 Per allenamento</button>
+</div>
+
+<div id="vMesi">
+  <div class="card"><h2>Media presenti per mese</h2><div class="scroll" id="mChart"></div></div>
+  <div class="card"><h2>Presenze per atleta e mese <small style="color:var(--text2);font-weight:400">(presenze / allenamenti)</small></h2><div class="scroll" id="mTable"></div></div>
+</div>
+<div id="vAll" style="display:none">
+  <div class="card"><h2>Presenti per allenamento</h2><div class="scroll" id="chart"></div></div>
+  <div class="card"><h2>Heatmap presenze</h2><div class="scroll" id="heat"></div></div>
+</div>
+
+<div class="card" id="mergeCard" style="display:none"><h2>Nomi duplicati</h2>
+  <p class="sub" style="text-align:left">Lo stesso atleta scritto in modo diverso viene unito in automatico quando è sicuro. Se ne resta qualcuno doppio, uniscilo a mano.</p>
+  <div class="mrg"><select id="mA"></select> <b>→ unisci a</b> <select id="mB"></select> <button class="sm" id="bMerge">Unisci</button></div>
+  <div class="mrg-list" id="mList"></div></div>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const LS = 'presenze_stats_v2';
+const MESI = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+let st = { sessions: [], alias: {} };
+let sortKey = 'pct', sortDir = -1, view = 'mesi';
+let lastRows = [], lastEnts = new Map(), autoMap = {}, variantKeys = [], lastCtx = null;
+
+// ---------- Persistenza ----------
+function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && Array.isArray(s.sessions)) st = { sessions: s.sessions, alias: s.alias || {} }; } catch (e) {}
+}
+
+// ---------- Utilità ----------
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// token normalizzati: senza accenti/punteggiatura, minuscoli, ordinati → "Rossi Luca" == "Luca Rossi"
+const key = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+const fd = d => { const m = /^\d{4}-(\d\d)-(\d\d)$/.exec(d || ''); return m ? m[2] + '/' + m[1] : (d || '?'); };
+const fm = m => { const x = /^(\d{4})-(\d\d)$/.exec(m); return x ? MESI[+x[2] - 1] + ' ' + x[1] : 'n/d'; };
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._t); t._t = setTimeout(() => t.style.display = 'none', 3500); }
+
+// ---------- Unione varianti di nome ----------
+function buildCanon() {
+  const set = new Set();
+  st.sessions.forEach(s => s.presenti.forEach(n => { const k = key(n); if (k) set.add(k); }));
+  variantKeys = [...set];
+  autoMap = {};
+  // "gurrieri raffael" ⊂ "emanuel gurrieri raffael": unione automatica solo se il candidato è unico
+  variantKeys.forEach(a => {
+    const ta = a.split(' '); if (ta.length < 2) return;
+    const c = variantKeys.filter(b => b !== a && b.split(' ').length > ta.length && ta.every(x => b.split(' ').includes(x)));
+    if (c.length === 1) autoMap[a] = c[0];
+  });
+}
+function canon(k) {
+  for (let i = 0; i < 6; i++) {
+    const nx = st.alias[k] || autoMap[k];
+    if (!nx || nx === k) break;
+    k = nx;
+  }
+  return k;
+}
+
+// ---------- Calcolo ----------
+function compute() {
+  buildCanon();
+  const ents = new Map();
+  const sess = st.sessions.slice().sort((a, b) => (a.data + a.ora).localeCompare(b.data + b.ora)).map(s => {
+    const ids = new Set();
+    s.presenti.forEach(n => {
+      const k = canon(key(n)); if (!k) return;
+      ids.add(k);
+      let e = ents.get(k); if (!e) { e = { id: k, labels: new Map() }; ents.set(k, e); }
+      e.labels.set(n, (e.labels.get(n) || 0) + 1);
+    });
+    return { ...s, ids, mese: /^\d{4}-\d\d/.test(s.data) ? s.data.slice(0, 7) : 'n/d' };
+  });
+  // etichetta = variante più frequente, a parità la più lunga
+  ents.forEach(e => { e.label = [...e.labels.entries()].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0][0]; });
+  return { ents, sess };
+}
+
+function render() {
+  const { ents, sess } = compute();
+  lastEnts = ents;
+  fillSelect('fCoach', [...new Set(st.sessions.map(s => s.coach).filter(Boolean))].sort());
+  const coach = $('fCoach').value, dal = $('fDal').value, al = $('fAl').value, q = key($('fCerca').value);
+  const fs = sess.filter(s => (!coach || s.coach === coach) && (!dal || s.data >= dal) && (!al || s.data <= al));
+  const n = fs.length;
+  const mesi = [...new Set(fs.map(s => s.mese))].sort();
+
+  let rows = [...ents.values()].filter(e => !q || key(e.label).includes(q)).map(e => {
+    const flags = fs.map(s => s.ids.has(e.id));
+    const pres = flags.filter(Boolean).length;
+    let serie = 0; for (let i = flags.length - 1; i >= 0 && flags[i]; i--) serie++;
+    const perMese = {};
+    fs.forEach((s, i) => { const m = perMese[s.mese] || (perMese[s.mese] = { p: 0, n: 0 }); m.n++; if (flags[i]) m.p++; });
+    return { ...e, flags, pres, ass: n - pres, pct: n ? pres / n * 100 : 0, serie, perMese };
+  });
+  rows.sort((a, b) => {
+    const av = a[sortKey], bv = b[sortKey];
+    const c = typeof av === 'string' ? av.localeCompare(bv) : av - bv;
+    return (c || a.label.localeCompare(b.label)) * sortDir;
+  });
+  lastRows = rows;
+  lastCtx = { fs, mesi, n, coach, dal, al };
+
+  const avgPres = n ? fs.reduce((t, s) => t + s.ids.size, 0) / n : 0;
+  const avgPct = rows.length ? rows.reduce((t, r) => t + r.pct, 0) / rows.length : 0;
+  $('kpis').innerHTML = [[n, 'Allenamenti'], [mesi.length, 'Mesi'], [rows.length, 'Atleti'], [avgPres.toFixed(1), 'Media presenti'], [avgPct.toFixed(0) + '%', 'Presenza media']]
+    .map(([v, l]) => `<div class="kpi"><div class="n">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  const none = '<div class="empty">Carica uno o più file di presenze con il pulsante in alto.</div>';
+  $('rank').innerHTML = rows.length ? rankTable(rows) : none;
+  $('mChart').innerHTML = n ? monthChart(fs, mesi) : none;
+  $('mTable').innerHTML = (n && rows.length) ? monthTable(fs, mesi, rows) : none;
+  $('chart').innerHTML = n ? chartSvg(fs) : none;
+  $('heat').innerHTML = (n && rows.length) ? heatTable(fs, rows) : none;
+}
+
+function renderMerge() {
+  const list = [...lastEnts.values()].sort((a, b) => a.label.localeCompare(b.label));
+  $('mergeCard').style.display = list.length ? 'block' : 'none';
+  const opts = list.map(e => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join('');
+  $('mA').innerHTML = opts; $('mB').innerHTML = opts;
+  const lab = k => { const e = lastEnts.get(canon(k)); return e ? e.label : k; };
+  // varianti oggi unite a un altro nome (automatiche o manuali), con possibilità di annullare
+  const merged = variantKeys.filter(k => canon(k) !== k);
+  $('mList').innerHTML = merged.length
+    ? merged.map(k => `<div>${esc(k)} → <b>${esc(lab(k))}</b> ${st.alias[k] ? '(manuale)' : '(auto)'} <button class="sm sec" data-un="${esc(k)}">Annulla</button></div>`).join('')
+    : 'Nessuna unione attiva.';
+}
+function renderAll() { render(); renderMerge(); }
+
+function fillSelect(id, opts) {
+  const el = $(id), cur = el.value;
+  el.innerHTML = '<option value="">Tutti</option>' + opts.map(o => `<option>${esc(o)}</option>`).join('');
+  if (opts.includes(cur)) el.value = cur;
+}
+
+// ---------- Viste ----------
+const COLS = [['label', 'Atleta'], ['pres', 'Presenze'], ['ass', 'Assenze'], ['pct', '% presenza'], ['serie', 'Serie attuale']];
+function rankTable(rows) {
+  const head = COLS.map(([k, l]) => `<th class="s" data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
+  const body = rows.map(r => {
+    const col = r.pct >= 75 ? '#2ecc71' : r.pct >= 50 ? '#ff9800' : '#e57373';
+    return `<tr><td>${esc(r.label)}</td><td>${r.pres}</td><td>${r.ass}</td>
+<td><span class="pb"><i style="width:${r.pct}%;background:${col}"></i></span>${r.pct.toFixed(0)}%</td><td>${r.serie}</td></tr>`;
+  }).join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function monthChart(fs, mesi) {
+  const bw = 54, gap = 18, H = 200, base = H - 40, w = mesi.length * (bw + gap) + gap;
+  const data = mesi.map(m => { const x = fs.filter(s => s.mese === m); return { m, n: x.length, avg: x.reduce((t, s) => t + s.ids.size, 0) / x.length }; });
+  const max = Math.max(...data.map(d => d.avg), 1);
+  const bars = data.map((d, i) => {
+    const h = Math.round(d.avg / max * (base - 26)), x = gap + i * (bw + gap), y = base - h;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="5" fill="#009688"><title>${esc(fm(d.m))}: media ${d.avg.toFixed(1)} presenti su ${d.n} allenamenti</title></rect>
+<text x="${x + bw / 2}" y="${y - 6}" text-anchor="middle" font-size="13" font-weight="700" fill="#1b1b1b">${d.avg.toFixed(1)}</text>
+<text x="${x + bw / 2}" y="${H - 20}" text-anchor="middle" font-size="11" fill="#1b1b1b">${esc(fm(d.m))}</text>
+<text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#555">${d.n} allen.</text>`;
+  }).join('');
+  return `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${bars}</svg>`;
+}
+
+function monthTable(fs, mesi, rows) {
+  const cnt = m => fs.filter(s => s.mese === m).length;
+  const head = '<th>Atleta</th>' + mesi.map(m => `<th>${esc(fm(m))}<small>${cnt(m)} allen.</small></th>`).join('') + '<th>Totale</th>';
+  const body = rows.map(r => {
+    const cells = mesi.map(m => {
+      const c = r.perMese[m]; if (!c || !c.n) return '<td>–</td>';
+      const p = c.p / c.n;
+      return `<td class="m" style="background:rgba(46,204,113,${(0.08 + 0.75 * p).toFixed(2)})" title="${(p * 100).toFixed(0)}%">${c.p}/${c.n}</td>`;
+    }).join('');
+    return `<tr><td class="nm">${esc(r.label)}</td>${cells}<td class="m">${r.pres}/${fs.length}</td></tr>`;
+  }).join('');
+  return `<table class="mt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+function chartSvg(fs) {
+  const bw = 34, gap = 10, H = 180, base = H - 24, w = fs.length * (bw + gap) + gap;
+  const max = Math.max(...fs.map(s => s.ids.size), 1);
+  const bars = fs.map((s, i) => {
+    const h = Math.round(s.ids.size / max * (base - 24)), x = gap + i * (bw + gap), y = base - h;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="#009688"><title>${esc(fd(s.data))} ${esc(s.ora)} · ${esc(s.coach)}: ${s.ids.size} presenti</title></rect>
+<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" font-size="12" font-weight="700" fill="#1b1b1b">${s.ids.size}</text>
+<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#555">${fd(s.data)}</text>`;
+  }).join('');
+  return `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}">${bars}</svg>`;
+}
+
+function heatTable(fs, rows) {
+  const head = '<th></th>' + fs.map(s => `<th class="d" title="${esc(s.coach)} ${esc(s.ora)}">${fd(s.data)}</th>`).join('');
+  const body = rows.map(r => `<tr><td class="nm">${esc(r.label)}</td>${r.flags.map(f => `<td class="c ${f ? 'p' : 'a'}"></td>`).join('')}</tr>`).join('');
+  return `<table class="hm"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// ---------- Import ----------
+async function importFiles(files) {
+  let ns = 0; const err = [];
+  for (const f of files) {
+    try {
+      const j = JSON.parse(await f.text());
+      if (!j || Array.isArray(j) || !Array.isArray(j.presenti)) throw new Error('non è un file di presenze');
+      const s = { coach: j.coach || '', data: j.data || '', ora: j.ora || '', presenti: j.presenti.map(String) };
+      const k = x => x.coach + '|' + x.data + '|' + x.ora; // stesso allenamento ricaricato = sostituito
+      st.sessions = st.sessions.filter(x => k(x) !== k(s));
+      st.sessions.push(s); ns++;
+    } catch (e) { err.push(f.name + ': ' + e.message); }
+  }
+  save(); renderAll();
+  toast([ns && `${ns} allenamenti caricati`, err.length && `Errori: ${err.join(' | ')}`].filter(Boolean).join(' · ') || 'Nessun file valido');
+}
+
+// ---------- Eventi ----------
+$('bPres').onclick = () => $('fPres').click();
+$('fPres').onchange = e => { importFiles([...e.target.files]); e.target.value = ''; };
+['fCoach', 'fDal', 'fAl'].forEach(id => $(id).onchange = render);
+$('fCerca').oninput = render;
+$('bClear').onclick = () => { ['fCoach', 'fDal', 'fAl', 'fCerca'].forEach(id => $(id).value = ''); render(); };
+$('bReset').onclick = () => { if (confirm('Cancellare presenze e unioni salvate?')) { st = { sessions: [], alias: {} }; save(); renderAll(); } };
+function setView(v) {
+  view = v;
+  $('vMesi').style.display = v === 'mesi' ? '' : 'none';
+  $('vAll').style.display = v === 'all' ? '' : 'none';
+  $('tMesi').classList.toggle('on', v === 'mesi');
+  $('tAll').classList.toggle('on', v === 'all');
+}
+$('tMesi').onclick = () => setView('mesi');
+$('tAll').onclick = () => setView('all');
+$('rank').onclick = e => {
+  const th = e.target.closest('th[data-k]'); if (!th) return;
+  const k = th.dataset.k; sortDir = sortKey === k ? -sortDir : (k === 'label' ? 1 : -1); sortKey = k; render();
+};
+$('bMerge').onclick = () => {
+  const a = $('mA').value, b = $('mB').value;
+  if (!a || !b || a === b) { toast('Scegli due atleti diversi'); return; }
+  st.alias[a] = b; save(); renderAll();
+};
+$('mList').onclick = e => {
+  const b = e.target.closest('button[data-un]'); if (!b) return;
+  const k = b.dataset.un;
+  if (autoMap[k] && !st.alias[k]) st.alias[k] = k; else delete st.alias[k]; // k→k = blocca l'unione automatica
+  save(); renderAll();
+};
+$('bCsv').onclick = () => {
+  if (!lastRows.length) { toast('Niente da esportare'); return; }
+  const lines = [['Atleta', 'Presenze', 'Assenze', '% presenza', 'Serie attuale'].join(';')]
+    .concat(lastRows.map(r => [r.label, r.pres, r.ass, r.pct.toFixed(1), r.serie].map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'classifica_presenze.csv'; document.body.appendChild(a); a.click(); a.remove();
+};
+// ---------- Esporta PDF (jsPDF + autoTable, testo vero, rispetta i filtri attivi) ----------
+function caricaScript(url) {
+  return new Promise((ok, ko) => {
+    const sc = document.createElement('script'); sc.src = url; sc.onload = ok;
+    sc.onerror = () => ko(new Error('Impossibile caricare la libreria PDF (serve connessione internet)'));
+    document.head.appendChild(sc);
+  });
+}
+async function caricaLibPdf() {
+  if (!window.jspdf) await caricaScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if (!window.jspdf.jsPDF.API.autoTable) await caricaScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+}
+const tint = p => { const a = 0.1 + 0.8 * p; return [Math.round(255 - 209 * a), Math.round(255 - 51 * a), Math.round(255 - 142 * a)]; }; // bianco → verde
+
+async function esportaPdf() {
+  if (!lastCtx || !lastCtx.n || !lastRows.length) { toast('Niente da esportare'); return; }
+  try { await caricaLibPdf(); } catch (e) { alert(e.message); return; }
+  const { fs, mesi, n, coach, dal, al } = lastCtx, rows = lastRows;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), side = 10;
+  const head = { fillColor: [0, 150, 136] }, alt = { fillColor: [232, 245, 233] };
+  const cnt = m => fs.filter(s => s.mese === m).length;
+  const avg = fs.reduce((t, s) => t + s.ids.size, 0) / n;
+  const sub = [coach && 'Coach: ' + coach, dal && 'dal ' + dal, al && 'al ' + al].filter(Boolean).join(' · ');
+
+  // 1) Classifica
+  doc.setFontSize(14); doc.text('Statistiche Presenze — Valdipari Pallacanestro', side, 11);
+  doc.setFontSize(8.5);
+  doc.text(`${n} allenamenti · ${mesi.length} mesi · ${rows.length} atleti · media presenti ${avg.toFixed(1)}${sub ? ' · ' + sub : ''} · ${new Date().toLocaleDateString('it-IT')}`, side, 16);
+  doc.autoTable({
+    head: [['#', 'Atleta', 'Presenze', 'Assenze', '% presenza', 'Serie attuale']],
+    body: rows.map((r, i) => [i + 1, r.label, r.pres, r.ass, r.pct.toFixed(0) + '%', r.serie]),
+    startY: 20, margin: { top: 20, bottom: 10, left: side, right: side },
+    styles: { fontSize: 8, cellPadding: 1.2 }, headStyles: head, alternateRowStyles: alt,
+    columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center' }, 4: { halign: 'center' }, 5: { halign: 'center' } }
+  });
+
+  // 2) Riepilogo mesi + atleta × mese
+  doc.addPage();
+  doc.setFontSize(11); doc.text('Riepilogo per mese', side, 12);
+  doc.autoTable({
+    head: [['Mese', 'Allenamenti', 'Media presenti']],
+    body: mesi.map(m => { const x = fs.filter(s => s.mese === m); return [fm(m), x.length, (x.reduce((t, s) => t + s.ids.size, 0) / x.length).toFixed(1)]; }),
+    startY: 15, margin: { left: side, right: side }, tableWidth: 90,
+    styles: { fontSize: 8.5, cellPadding: 1.2 }, headStyles: head, alternateRowStyles: alt
+  });
+  doc.setFontSize(11); doc.text('Presenze per atleta e mese (presenze / allenamenti)', side, doc.lastAutoTable.finalY + 10);
+  doc.autoTable({
+    head: [['Atleta', ...mesi.map(m => fm(m) + '\n' + cnt(m) + ' allen.'), 'Totale']],
+    body: rows.map(r => [r.label, ...mesi.map(m => { const c = r.perMese[m]; return c && c.n ? c.p + '/' + c.n : '–'; }), r.pres + '/' + n]),
+    startY: doc.lastAutoTable.finalY + 13, margin: { top: 14, bottom: 10, left: side, right: side },
+    styles: { fontSize: 8, cellPadding: 1.2, halign: 'center' }, headStyles: head,
+    columnStyles: { 0: { halign: 'left' } },
+    didParseCell: d => {
+      if (d.section !== 'body' || d.column.index < 1 || d.column.index > mesi.length) return;
+      const c = rows[d.row.index].perMese[mesi[d.column.index - 1]];
+      if (c && c.n) d.cell.styles.fillColor = tint(c.p / c.n);
+    }
+  });
+
+  // 3) Heatmap atleta × allenamento (le date troppo numerose continuano su nuove pagine)
+  doc.addPage();
+  doc.setFontSize(11); doc.text('Heatmap presenze', side, 12);
+  const nameW = 42, cw = Math.max(3.6, Math.min(9, (W - 2 * side - nameW) / fs.length));
+  const colStyles = { 0: { cellWidth: nameW, halign: 'left', fontSize: 6.5 } };
+  fs.forEach((_, i) => colStyles[i + 1] = { cellWidth: cw });
+  doc.autoTable({
+    head: [['Atleta', ...fs.map(s => fd(s.data).replace('/', '\n'))]],
+    body: rows.map(r => [r.label, ...fs.map(() => '')]),
+    startY: 15, margin: { top: 14, bottom: 10, left: side, right: side },
+    styles: { fontSize: 5, cellPadding: 0.5, halign: 'center', lineColor: [255, 255, 255], lineWidth: 0.2 },
+    headStyles: head, columnStyles: colStyles,
+    horizontalPageBreak: true, horizontalPageBreakRepeat: 0,
+    didParseCell: d => {
+      if (d.section !== 'body' || d.column.index < 1) return;
+      d.cell.styles.fillColor = rows[d.row.index].flags[d.column.index - 1] ? [46, 204, 113] : [238, 238, 238];
+    }
+  });
+
+  const pages = doc.getNumberOfPages();
+  for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setFontSize(7); doc.text(`Pagina ${p} di ${pages}`, W - side, H - 4, { align: 'right' }); }
+  doc.save('statistiche_presenze.pdf');
+  toast('PDF esportato');
+}
+$('bPdf').onclick = esportaPdf;
+
+// drag & drop
+let dc = 0;
+addEventListener('dragenter', e => { e.preventDefault(); dc++; document.body.classList.add('drag'); });
+addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; document.body.classList.remove('drag'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dc = 0; document.body.classList.remove('drag'); importFiles([...e.dataTransfer.files]); });
+
+load();
+renderAll();
+</script>
+</body>
+</html>
